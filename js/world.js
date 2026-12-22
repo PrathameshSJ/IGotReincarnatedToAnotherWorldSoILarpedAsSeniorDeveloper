@@ -36,6 +36,7 @@ export function moveCamera(dt, tx, tz, L) {
   let dist = a > 1 ? 17 : Math.min(26, 4.6 / (th * a));
   if (view.overview) dist = Math.max((L.d + 7) * 0.8 / (2 * th), (L.w + 3) / (2 * th * a));
   const halfW = th * a * dist, clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+  scene.fog.near = view.overview ? dist * 1.4 : 34; scene.fog.far = view.overview ? dist * 2.6 : 60;
   if (view.overview) { tx = L.w / 2; tz = L.d / 2 + 1.5; }
   else { tx = view.title && a > 1 ? 3.4 : clamp(tx, halfW - 1.4, L.w - halfW + 1.4); tz = clamp(tz, 4, L.d - 3.9) + (a < 1 ? 1.2 : 0); }
   if (view.focus) { tx = view.focus.x; tz = view.focus.z + (a > 1 ? 1.1 : 1.5); dist = a > 1 ? 9.5 : 12.5; }
