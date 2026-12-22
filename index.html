@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
-<title>Senior Moment</title>
+<title>That Time I Got Reincarnated Into Another World So I LARPed as a Senior Developer and Helped All My Mates</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
@@ -13,7 +13,10 @@
 <div id="marks"></div>
 <div id="hud" hidden>
   <div id="today"></div>
+  <div id="scoreBox"><span id="scoreIcon"></span><b id="score">0</b></div>
   <div id="slips"></div>
+  <div id="bag"></div>
+  <button id="treeBtn"><span id="treeIcon"></span><b>Skills</b><kbd>T</kbd></button>
   <div id="sus"><span id="susEye"></span><div><small>Suspicion</small><u><i></i></u></div></div>
   <button id="pause" class="round" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   <div id="stick"><i></i></div>
@@ -27,6 +30,7 @@
 <div id="builder" hidden></div>
 <div id="cine" hidden><div class="barT"></div><div class="barB"><b id="cineWho"></b><p id="cineText"></p><small>Tap to continue</small></div><button id="cineSkip">Skip story</button></div>
 <div id="fade"></div>
+<canvas id="ink" hidden></canvas>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

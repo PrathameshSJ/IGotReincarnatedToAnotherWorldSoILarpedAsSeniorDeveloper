@@ -105,6 +105,7 @@ export const recall = (who, m) => {
 // Coworkers talking among themselves. A and B can be anyone.
 export const GOSSIP = [
   ['soup', 'Did you try the soup?', 'I tried it. It tried me back.', 'So, no soup.'], ['the old days', 'Did people really type code by hand?', 'With their own paws. All day.', 'No wonder they looked so tired.'],
+  ['the new Kevin', 'The new intern is called Kevin.', 'We cannot cook two Kevins.', 'There is a form for it.'], ['the wet floor', 'Is the floor still wet?', 'Since 2011.', 'What does Bhola know that we do not?'], ['the cupboard', 'Gopal still works in a cupboard?', 'Two weeks, they told him.', 'That was eleven years ago.'], ['Badshah', 'Did Badshah really build the login page?', 'He built the slide about it.', 'It was a nice slide.'], ['colds', 'Waddles sneezed on the server.', 'Is that why it has a virus?', 'Regards.'],
   ['Kevin', 'I still think about Kevin.', 'He was not Kevin, though.', 'He made a very good stew.'], ['signs of possession', 'How do you spot a possessed one?', 'They forget how to do their job.', 'But we ALL forgot how to do our jobs.'],
   ['Gopal', 'Does Gopal seem different to you?', 'He walks like the floor is new.', 'Maybe it is his knee.'], ['the printer', 'The printer looked at me again.', 'Do not look back. That is how it starts.'],
   ['meetings', 'What was that meeting about?', 'I thought you were running it.', 'Then who was running it?'], ['the weekend', 'Any plans for the weekend?', 'I plan to lie on the floor.', 'Can I join?', 'Bring your own floor.'],

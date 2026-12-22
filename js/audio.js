@@ -18,6 +18,7 @@ function hiss(t, d, v, f = 6000, out = master) {
 const seq = (ns, gap, d, v, type) => ac && ns.forEach((n, i) => note(hz(n), ac.currentTime + i * gap, d, v, type));
 export const sfx = {
   babble(ch, pitch) { if (!ac || !/[a-z]/i.test(ch)) return; const k = ch.toLowerCase().charCodeAt(0) - 97; note((260 + (k % 13) * 17) * pitch, ac.currentTime, 0.065, 0.13, 'triangle', master, k % 2 ? 1.18 : 0.88); },
+  alert: () => { seq([69, 75, 69, 75, 81], 0.1, 0.22, 0.3, 'sawtooth'); if (ac) hiss(ac.currentTime, 0.5, 0.4, 500); }, thunk() { if (ac) { hiss(ac.currentTime, 0.05, 0.6, 900); note(120, ac.currentTime, 0.12, 0.5, 'triangle', master, 0.6); } }, level: () => seq([72, 79, 84, 91, 96], 0.08, 0.35, 0.18, 'triangle'), slip() { if (ac) note(900, ac.currentTime, 0.4, 0.2, 'sine', master, 0.25); },
   pop: () => seq([79, 86], 0.05, 0.12, 0.2, 'sine'), alarm: () => seq([76, 71, 76], 0.09, 0.14, 0.2, 'triangle'), scan: () => seq([84, 88, 91, 96], 0.07, 0.1, 0.1, 'sine'),
   grab: () => seq([67, 74], 0.06, 0.14, 0.22, 'triangle'), fixed: () => seq([72, 76, 79, 84], 0.07, 0.24, 0.22, 'triangle'), miss: () => seq([60, 56, 51], 0.14, 0.3, 0.22, 'sawtooth'),
   whack() { if (!ac) return; const t = ac.currentTime; note(170, t, 0.16, 0.5, 'sine', master, 0.4); hiss(t, 0.09, 0.4, 1400); }, step() { if (ac) hiss(ac.currentTime, 0.035, 0.07, 900); },

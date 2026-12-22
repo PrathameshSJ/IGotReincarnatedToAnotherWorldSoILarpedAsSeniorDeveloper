@@ -4,6 +4,9 @@ import { sfx } from './audio.js';
 import { CAST } from './models.js';
 import * as AI from './ai.js';
 import { STATION, HELLO, SMALLTALK, GOPAL, recall, pick, shuffle } from './story.js';
+import { BOND, HELLO2 } from './lore.js';
+import { has } from './skills.js';
+Object.assign(HELLO, HELLO2);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const chirp = (t, pitch) => [...t].slice(0, 24).forEach((c, i) => setTimeout(() => sfx.babble(c, pitch), i * 46));
@@ -36,10 +39,10 @@ export function coworker(s, m, p, hooks) {
   function menu(extra = []) {
     if (p && p.state === 'open') {
       const st = p.step, list = []; if (st.clueQ && !p.clue) list.push([st.clueQ, () => ask()]);
-      if (p.asked) (p.opts ||= shuffle([st.tell, ...st.wrong])).forEach(o => list.push([o, () => advise(o, o === st.tell), 'tell']));
+      if (p.asked) (p.opts ||= shuffle([st.tell, ...st.wrong.slice(has('second') ? 1 : 0)])).forEach(o => list.push([o, () => advise(o, o === st.tell), 'tell']));
       P.chips(list);
     } else if (extra.length) P.chips(extra.map(t => [t, () => say(t)]));
-    else P.chips(shuffle(SMALLTALK).slice(0, 3).map(([t, a, x]) => [t, () => { mine(t); reply(a, x); }]));
+    else { const b = BOND[who], l = shuffle(SMALLTALK).slice(0, 1); if (b) l.push([...b.right, m.warm ? -1 : -6, 1], [...b.wrong, 12]); P.chips(shuffle(l).map(([t, a, x, w]) => [t, () => { mine(t); if (w && !m.warm) { m.warm = true; hooks.score?.(40, 'Very Gopal'); } reply(a, x); }])); }
   }
   const mine = t => { logTo(m, t, true); P.add(t, true); };
   async function reply(a, x) { const off = P.think(); await wait(500); off(); speak(a); hooks.suspect(x, who); keep(m.said, null); menu(); }
@@ -76,13 +79,13 @@ export function coworker(s, m, p, hooks) {
 export function champak(log, p, hooks) {
   const P = pane('Ask ChampakGPT', t => typed(t));
   const put = (t, sure, tell, ok, silent) => {
-    if (!silent) { log.push({ t, sure, tell, ok }); while (log.length > 30) log.shift(); chirp(t, 1.9); }
+    if (!silent) { log.push({ t, sure, tell, ok, pid: p?.def.file }); while (log.length > 80) log.shift(); chirp(t, 1.9); }
     const x = el('div', { className: 'under' }); if (sure) x.append(el('small', { textContent: `${sure}% sure` }));
     if (tell && p && hooks.tell) x.append(el('button', { textContent: `Tell ${p.who} this`, onclick: () => { if (p.state === 'open') hooks.tell(tell, ok); } })); P.add(t, false, x.childNodes.length ? x : null);
   };
   const mine = t => { log.push({ me: true, t }); P.add(t, true); };
   function menu() {
-    if (!p) return P.chips([['Who am I supposed to be?', () => canned('Who am I supposed to be?', `You are Gopal, senior developer. ${pick(GOPAL.map(g => 'He ' + g), 'g')}. Drop that into a chat and they will relax.`)], ['What should I do now?', () => canned('What should I do now?', hooks.next())], ['How do I sound normal?', () => canned('How do I sound normal?', 'Ask about their work. Never mention the year, your hooves, or being from elsewhere.')]]);
+    if (!p) return P.chips([['Who am I supposed to be?', () => canned('Who am I supposed to be?', `You are Gopal, senior developer. ${pick(GOPAL.map(g => 'He ' + g), 'g')}. Drop that into a chat and they will relax.`)], ['What should I do now?', () => canned('What should I do now?', hooks.next())], ['Who do I hate?', () => canned('Who do I hate?', 'Badshah, loudly. He stole your login page and your office. You also avoid Jalebi, and hold grudges against Miso and Pogo. Bhola the janitor is your best friend.')], ['What is my story?', () => canned('What is my story?', 'You built the login page in 2009. Badshah put his name on it. You have lived in the store room with Bhola ever since. The printer ate your resignation.')]]);
     if (p.state === 'errand') return P.chips([['What now?', () => canned('What now?', `${STATION[p.def.errand].todo}. Follow the green arrow.`)]]);
     if (p.state !== 'open') return P.chips([]);
     const l = [[p.asked ? 'So what is wrong here?' : 'What is wrong here?', () => scripted('What is wrong here?')]]; if (p.bluffed && !p.doubted) l.unshift(['Are you sure about that?', () => { p.doubted = true; scripted('Are you sure about that?'); }]); else if (p.asked) l.push(['Say it simpler.', () => scripted('Say it simpler.')]); P.chips(l);
@@ -91,7 +94,7 @@ export function champak(log, p, hooks) {
   async function scripted(q) {
     mine(q); const off = P.think(), st = p.step; await wait(900); off(); p.asked = true;
     if (st.clueQ && !p.clue) put(`I can see it break, but not why. Ask ${p.who}: "${st.clueQ}"`, 34);
-    else if (st.bluff && !p.doubted) { p.bluffed = true; put(st.bluff, 58, st.bluffTell, false); }
+    else if (st.bluff && !p.doubted) { p.bluffed = true; put(st.bluff + (has('sniff') ? ' (Honestly? I am guessing. Ask me if I am sure.)' : ''), has('sniff') ? 9 : 58, st.bluffTell, false); }
     else put(q.startsWith('Say it') ? `Just say this: "${st.tell}"` : st.ai, 97, st.tell, true);
     menu(); hooks.asked?.();
   }
@@ -101,10 +104,10 @@ export function champak(log, p, hooks) {
     off(); if (!P.root.isConnected) return;
     if (r) { if (p && /sure|certain|really|wrong/i.test(t)) p.doubted = true; put(r.say, p ? r.sure : 0, r.fix ? r.tell || p.step.tell : null, true); menu(); hooks.asked?.(); }
     else if (p?.state === 'open') { log.pop(); P.log.lastChild.remove(); if (/sure|certain|really|wrong/i.test(t)) p.doubted = true; scripted(t); }
-    else { put(/what|where|do/i.test(t) ? hooks.next() : `Remember, Gopal ${pick(GOPAL, 'g')}.`, 0); menu(); }
+    else { const n = Object.keys(BOND).find(k => t.toLowerCase().includes(k.toLowerCase())); put(n ? `${n}: ${BOND[n].why} Say something like "${BOND[n].right[0]}"` : /what|where|do/i.test(t) ? hooks.next() : `Remember, Gopal ${pick(GOPAL, 'g')}.`, 0); menu(); }
   }
-  log.slice(-8).forEach(h => h.me ? P.add(h.t, true) : put(h.t, h.sure, h.tell, h.ok, true));
-  if (!log.length) put(p ? 'I can see the screen through your camera. Want me to look?' : 'ChampakGPT here. Installed by a flower. What do you need?', 0);
+  log.slice(-14).forEach(h => h.me ? P.add(h.t, true) : put(h.t, h.sure, p && h.pid === p.def.file ? h.tell : null, h.ok, true));
+  if (p && !p.seen) { p.seen = true; put('I can see the screen through your camera. Want me to look?', 0, null, false, true); } else if (!log.length) put('ChampakGPT here. Installed by a flower. Ask me anything, any time.', 0);
   menu(); return Object.assign(P, { menu });
 }
 

@@ -8,8 +8,8 @@ import { sfx } from './audio.js';
 const cell = new THREE.Mesh(new THREE.BoxGeometry(1, 0.06, 1), new THREE.MeshBasicMaterial({ color: '#4f9d7c', transparent: true, opacity: 0.6 }));
 cell.visible = false; scene.add(cell);
 let grid, ghost, L, sel = 'desk', rot = 0, undo = [], done, hover = null, note, erase = false;
-export const copy = l => ({ w: l.w, d: l.d, items: l.items.map(i => ({ ...i })) });
-export const validLayout = l => l && Number.isInteger(l.w) && Number.isInteger(l.d) && l.w >= 8 && l.w <= 28 && l.d >= 7 && l.d <= 20 && Array.isArray(l.items) && l.items.length < 400 && l.items.every(i => PIECES[i.t] && [i.x, i.z, i.r].every(Number.isInteger));
+export const copy = l => ({ w: l.w, d: l.d, ...(l.rooms ? { rooms: l.rooms.map(q => ({ ...q })) } : {}), items: l.items.map(i => ({ ...i })) });
+export const validLayout = l => l && Number.isInteger(l.w) && Number.isInteger(l.d) && l.w >= 8 && l.w <= 28 && l.d >= 7 && l.d <= 20 && Array.isArray(l.items) && l.items.length < 500 && (!l.rooms || (Array.isArray(l.rooms) && l.rooms.length < 30 && l.rooms.every(q => typeof q.name === 'string' && [q.x, q.z, q.w, q.d].every(Number.isInteger)))) && l.items.every(i => PIECES[i.t] && [i.x, i.z, i.r].every(Number.isInteger));
 
 export function check(l) {
   const has = t => l.items.some(i => i.t === t), miss = ['start', 'desk', 'coffee', 'books', 'cables', 'ducks', 'server', 'printer', 'dock'].filter(t => !has(t));
@@ -69,7 +69,7 @@ export function openBuilder(layout, original, thumbs, cb) {
   $('builder').replaceChildren(tools, note, bar); $('builder').hidden = false; pick('desk'); redraw();
   const c = renderer.domElement; c.addEventListener('pointermove', aim); c.addEventListener('pointerdown', drop); addEventListener('keydown', key);
 }
-function save() { try { localStorage.setItem('senior-moment-office', JSON.stringify(L)); } catch {} }
+function save() { try { localStorage.setItem('larp-office-1', JSON.stringify(L)); } catch {} }
 function close(play) {
   const c = renderer.domElement; c.removeEventListener('pointermove', aim); c.removeEventListener('pointerdown', drop); removeEventListener('keydown', key);
   scene.remove(grid); if (ghost) scene.remove(ghost); ghost = null; cell.visible = false; hover = null; $('builder').hidden = true; view.overview = false; done(play ? copy(L) : null);
