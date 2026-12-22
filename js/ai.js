@@ -1,98 +1,84 @@
-// One tiny client for every brain. The game never waits on it: anything slow or broken falls back to script.js.
-import { CAST, NAMES } from './models.js';
-import { KINDS, scriptedTicket, scriptedReply, scriptedOrder } from './script.js';
+// One small client for every brain. Each caller has a written fallback, so a slow or missing model never blocks the game.
+import { CAST } from './models.js';
+import { GOPAL } from './story.js';
 
+const GEM = m => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
 export const PROVIDERS = {
+  gemini:     { label: 'Gemini', test: k => /^(AIza|AQ\.)/.test(k), model: 'gemini-3.1-flash-lite', spare: ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite'] },
   claude:     { label: 'Claude', test: k => k.startsWith('sk-ant-'), model: 'claude-haiku-5-5' },
   openrouter: { label: 'OpenRouter', test: k => k.startsWith('sk-or-'), model: 'openrouter/auto', url: 'https://openrouter.ai/api/v1/chat/completions' },
-  gemini:     { label: 'Gemini', test: k => /^(AIza|AQ\.)/.test(k), model: 'gemini-flash-lite-latest', spare: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] },
-  ollama:     { label: 'Local model', test: () => false, model: 'qwen3.5:9b', url: '/ollama/api/chat' },
+  dev:        { label: 'Gemini (dev server)', test: () => false, model: 'gemini-3.1-flash-lite', spare: ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite'] },
+  ollama:     { label: 'Local model', test: () => false, model: 'qwen3.5:9b', url: 'ollama/api/chat' },
 };
 // The key lives only in this variable. itch games can share an origin, so it is never written to storage.
 export const brain = { provider: null, key: '', model: '', calls: 0, fails: 0, rest: 0, lastError: '' };
 export const detect = key => Object.keys(PROVIDERS).find(p => PROVIDERS[p].test(key.trim())) || null;
-export function connect(provider, key = '', model = '') { Object.assign(brain, { provider, key: key.trim(), model: model.trim() || PROVIDERS[provider]?.model || '', calls: 0, fails: 0, rest: 0, lastError: '' }); pool.length = 0; }
+export function connect(provider, key = '', model = '') { Object.assign(brain, { provider, key: key.trim(), model: model.trim() || PROVIDERS[provider]?.model || '', calls: 0, fails: 0, rest: 0, lastError: '' }); }
 export const online = () => !!brain.provider && Date.now() > brain.rest; // rests 30s after three failures in a row
 
-export async function ask(system, user, schema, { max = 400, timeout = 12000 } = {}) {
-  if (!online()) throw new Error('offline');
-  const P = PROVIDERS[brain.provider]; let url = P.url, headers = { 'content-type': 'application/json' }, body;
-  if (brain.provider === 'claude') {
-    url = 'https://api.anthropic.com/v1/messages';
-    Object.assign(headers, { 'x-api-key': brain.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' });
-    body = { model: brain.model, max_tokens: max, thinking: { type: 'disabled' }, system, messages: [{ role: 'user', content: user }], output_config: { format: { type: 'json_schema', schema } } };
-  } else if (brain.provider === 'gemini') {
-    headers['x-goog-api-key'] = brain.key;
+function request(model, system, user, schema, max) {
+  const P = PROVIDERS[brain.provider], headers = { 'content-type': 'application/json' }; let url = P.url, body;
+  if (brain.provider === 'gemini' || brain.provider === 'dev') {
+    url = brain.provider === 'dev' ? 'gemini/' + encodeURIComponent(model) : GEM(model); if (brain.key) headers['x-goog-api-key'] = brain.key;
     body = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { maxOutputTokens: max + 600, responseMimeType: 'application/json', responseJsonSchema: schema } };
+  } else if (brain.provider === 'claude') {
+    url = 'https://api.anthropic.com/v1/messages'; Object.assign(headers, { 'x-api-key': brain.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' });
+    body = { model, max_tokens: max, thinking: { type: 'disabled' }, system, messages: [{ role: 'user', content: user }], output_config: { format: { type: 'json_schema', schema } } };
   } else if (brain.provider === 'ollama') {
-    body = { model: brain.model, stream: false, think: false, keep_alive: '30m', format: schema, options: { num_predict: max, num_ctx: 4096, temperature: 0.9 }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
+    body = { model, stream: false, think: false, keep_alive: '30m', format: schema, options: { num_predict: max, num_ctx: 4096 }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
   } else {
     headers.authorization = 'Bearer ' + brain.key;
-    body = { model: brain.model, max_tokens: max, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system + '\nReply with only JSON matching this schema: ' + JSON.stringify(schema) }, { role: 'user', content: user }] };
+    body = { model, max_tokens: max, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system + '\nReply with only JSON matching this schema: ' + JSON.stringify(schema) }, { role: 'user', content: user }] };
   }
-  try {
-    const signal = AbortSignal.timeout(timeout), models = [brain.model, ...(P.spare || [])]; let r;
-    for (const m of models) { // busy or retired model: move straight on to the next one
-      if (brain.provider === 'gemini') url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
-      r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
-      if (![404, 429, 500, 503].includes(r.status)) break;
-    }
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'That key was refused.' : (j.error?.message || j.error || 'HTTP ' + r.status).toString().slice(0, 140));
-    const text = brain.provider === 'claude' ? (j.stop_reason === 'end_turn' ? j.content.find(b => b.type === 'text')?.text : null) : j.candidates ? j.candidates[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('') : j.message?.content ?? j.choices?.[0]?.message?.content;
-    if (!text) throw new Error('Empty reply');
-    const out = JSON.parse(text.replace(/^```(json)?|```$/g, '').trim());
-    brain.calls++; brain.fails = 0; return out;
-  } catch (e) { if (++brain.fails >= 3) { brain.rest = Date.now() + 30000; brain.fails = 0; } brain.lastError = e.name === 'TimeoutError' ? 'It took too long to answer.' : e.message; throw e; }
+  return { url, init: { method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer' } };
+}
+async function once(model, system, user, schema, max, signal) {
+  const { url, init } = request(model, system, user, schema, max), r = await fetch(url, { ...init, signal }), j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error([400, 401, 403].includes(r.status) && !/model/i.test(j.error?.message || '') ? 'That key was refused.' : (j.error?.message || j.error || 'HTTP ' + r.status).toString().slice(0, 140)), { status: r.status });
+  const text = j.candidates ? j.candidates[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('') : j.content ? (j.stop_reason === 'end_turn' ? j.content.find(b => b.type === 'text')?.text : null) : j.message?.content ?? j.choices?.[0]?.message?.content;
+  if (!text) throw new Error('Empty reply'); return JSON.parse(text.replace(/^```(json)?|```$/g, '').trim());
+}
+// Race: if the first model is slow or busy, a spare one starts too and the first good answer wins.
+export function ask(system, user, schema, { max = 300, timeout = 14000 } = {}) {
+  if (!online()) return Promise.reject(new Error('offline'));
+  const models = [brain.model, ...(PROVIDERS[brain.provider].spare || []).filter(m => m !== brain.model)], ctl = new AbortController();
+  return new Promise((res, rej) => {
+    let i = 0, live = 0, over = false, timer; const stop = setTimeout(() => end(new Error('It took too long to answer.')), brain.provider === 'ollama' ? 45000 : timeout);
+    const end = (err, val) => { if (over) return; over = true; clearTimeout(timer); clearTimeout(stop); ctl.abort(); if (err) { if (++brain.fails >= 3) { brain.rest = Date.now() + 30000; brain.fails = 0; } brain.lastError = err.message; rej(err); } else { brain.calls++; brain.fails = 0; res(val); } };
+    const next = () => { clearTimeout(timer); if (over || i >= models.length) return; const m = models[i++]; live++; once(m, system, user, schema, max, ctl.signal).then(v => end(null, v), e => { live--; if ([401, 403].includes(e.status) || (i >= models.length && !live)) end(e); else next(); }); timer = setTimeout(next, 3500); };
+    next();
+  });
 }
 
-const S = (props) => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
-const str = { type: 'string' };
-const clean = (s, n) => typeof s === 'string' && s.trim() ? s.replace(/\s+/g, ' ').replace(/\*/g, '').trim().slice(0, n) : null;
-const WORLD = 'Setting: a cosy office run by animals. Everyone let AI do their job for so long that they forgot how anything works. The player is an old goat, the last senior developer who remembers. Tone: warm, dry, silly, family friendly. Plain words a non-programmer understands. No emoji.';
+const S = props => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false }), str = { type: 'string' }, int = { type: 'integer' }, bool = { type: 'boolean' }, list = { type: 'array', items: str };
+export const clean = (s, n = 200) => (typeof s === 'string' && s.trim() ? s.replace(/\s+/g, ' ').replace(/[*_`]{2,}/g, '').trim().slice(0, n) : null);
+const WORLD = `Setting: a cosy office run by animals, who let AI do their jobs until they forgot how anything works. Spirits sometimes possess workers. Everyone knows the signs: a possessed worker forgets their job, forgets their own past, or talks strangely. When found out, they get cooked in the big pot (Kevin from accounts was). Gopal is an old goat and the senior developer. Facts about Gopal: he ${GOPAL.join('; he ')}. Tone: warm, dry, funny, family friendly. Plain words a non-programmer understands. No emoji, no markdown.`;
+const screen = p => `On the screen, file ${p.file}:\n${p.lines.map((l, i) => `${i + 1}  ${l}`).join('\n')}\nError: ${p.step.err}`;
 
-export const testBrain = () => ask(WORLD, 'Greet the old goat on their first morning as Chip, their pocket AI robot. Under 12 words.', S({ say: str }), { max: 80, timeout: 30000 });
+export const testBrain = () => ask(WORLD, 'You are ChampakGPT, an AI phone app given by a careless flower god to a lost soul now stuck in Gopal\'s body. Greet them in under 14 words.', S({ say: str }), { max: 80, timeout: 25000 });
 
-/* ---- tickets, written ahead of time in small batches ---- */
-const pool = []; let filling = false;
-export async function refill(names) {
-  if (filling || !online() || pool.length > 5) return;
-  filling = true;
-  const picks = Array.from({ length: 4 }, (_, i) => ({ who: names[(Math.random() * names.length) | 0], kind: Object.keys(KINDS)[(Math.random() * 7) | 0], i }));
-  try {
-    const out = await ask(WORLD + ' You write very short help tickets.',
-      'Write one ticket per line below, in order.\n' + picks.map(p => `${p.i + 1}. ${p.who} (${CAST[p.who].vibe}). Real cause: ${KINDS[p.kind].brief}`).join('\n') +
-      '\nproblem: what the worker cries out, funny, confused, under 14 words, must not name the fix.\ndiagnosis: Chip the robot explains cause and fix, under 11 words.\nthanks: worker after it is fixed, under 8 words.',
-      S({ tickets: { type: 'array', items: S({ problem: str, diagnosis: str, thanks: str }) } }), { max: 700, timeout: 40000 });
-    (out.tickets || []).forEach((t, i) => { const p = picks[i], problem = clean(t.problem, 110), diagnosis = clean(t.diagnosis, 90), thanks = clean(t.thanks, 70); if (p && problem && diagnosis && thanks) pool.push({ ...scriptedTicket(p.kind), who: p.who, kind: p.kind, thanks, ...(p.kind === 'question' ? {} : { problem, diagnosis }), ai: true }); });
-  } catch { /* the scripted bank carries on */ }
-  filling = false;
-}
-export function nextTicket(who, kinds) {
-  const i = pool.findIndex(t => t.who === who && kinds.includes(t.kind));
-  return i >= 0 ? pool.splice(i, 1)[0] : { who, ...scriptedTicket(kinds[(Math.random() * kinds.length) | 0]) };
+/* ---- a coworker, with memory ---- */
+export async function npc(who, m, text, p) {
+  const memory = [m.notes.length && 'You remember about Gopal and your talks: ' + m.notes.join(' | '), m.gossip.length && 'Lately: ' + m.gossip.join(' | '), m.fixed.length && 'Gopal fixed for you: ' + m.fixed.join(', ')].filter(Boolean).join('\n');
+  const job = p ? `\nRight now you are stuck. ${screen(p)}\n${p.step.clueQ ? `Private detail you reveal only if asked something like "${p.step.clueQ}": ${p.step.clue}` : ''}\nThe advice that truly fixes it: ${p.step.tell} Set solved to true only if Gopal's newest message gives advice that amounts to that fix, in any wording. If he gives other advice, be doubtful. Set clue to true only if you just revealed the private detail. Never invent the fix yourself.` : '\nThere is no work problem now, so solved and clue are false.';
+  const out = await ask(`${WORLD}\nYou are ${who}: ${CAST[who].vibe}. You are talking to Gopal and do not know he is possessed. Stay in character. Build on what was said before and bring up things you remember when it fits.\n${memory}${job}`,
+    `Conversation so far:\n${m.log.slice(-14).map(h => `${h.me ? 'Gopal' : who}: ${h.t}`).join('\n')}\nGopal: ${text}\n\nWrite ${who}'s answer.\nsay: one or two short sentences, under 32 words.\nreplies: three different short things Gopal could say next, under 8 words each.\nremember: one short fact worth remembering about Gopal or this talk, or an empty string.\nsuspicion: 0 if Gopal sounded like himself, 1 a bit odd, 2 strange, 3 clearly possessed. Ordinary questions and friendly talk are 0. Use -1 if he mentioned something only the real Gopal would.`,
+    S({ say: str, replies: list, remember: str, suspicion: int, solved: bool, clue: bool }), { max: 260 });
+  const say = clean(out.say, 240); if (!say) throw new Error('Empty reply');
+  return { say, replies: (out.replies || []).map(r => clean(r, 60)).filter(Boolean).slice(0, 3), remember: clean(out.remember, 120), suspicion: Math.max(-1, Math.min(3, out.suspicion | 0)), solved: !!p && out.solved === true, clue: !!p && out.clue === true };
 }
 
-/* ---- free conversation ---- */
-export async function chat(who, history) {
-  try {
-    const out = await ask(`${WORLD} You are ${who}: ${CAST[who].vibe}. Stay in character and answer what the goat just said in one sentence, under 20 words. Also suggest three very short things the goat could say next, under 5 words each.`,
-      history.map(h => `${h.me ? 'Goat' : who}: ${h.t}`).join('\n') + `\n${who}:`, S({ say: str, replies: { type: 'array', items: str } }), { max: 180, timeout: 15000 });
-    const say = clean(out.say, 170); if (!say) throw 0;
-    return { say, replies: (out.replies || []).map(r => clean(r, 34)).filter(Boolean).slice(0, 3) };
-  } catch { return scriptedReply(who); }
+/* ---- ChampakGPT, the phone ---- */
+export async function champak(log, text, p, extra = '') {
+  const missing = p?.step.clueQ && !p.clue, job = p ? `The user photographed ${p.who}'s screen. ${screen(p)}\n${p.who} said: ${p.step.say}\n` + (missing ? `You cannot know the cause yet. Tell the user to ask ${p.who}: "${p.step.clueQ}" Set fix to false.` : `The true cause and fix: ${p.step.ai} Advice to pass on: ${p.step.tell}\nExplain it so a non-programmer understands. When you give the fix, set fix to true and put the advice, worded as something Gopal would say to ${p.who}, in tell.`) : 'There is no screen in view. Help the user pass as Gopal and enjoy the office. Set fix to false.';
+  const out = await ask(`${WORLD}\nYou are ChampakGPT, an AI in the phone of a lost soul who woke up in Gopal's body. A flower god installed you. You are helpful, a bit smug, and you want them not to get cooked. ${extra}\n${job}`,
+    `Chat so far:\n${log.slice(-10).map(h => `${h.me ? 'User' : 'You'}: ${h.t}`).join('\n')}\nUser: ${text}\n\nsay: under 45 words, spoken to the lost soul as "you", never to the coworker.\ntell: under 20 words, or empty.\nsure: how sure you are, 0 to 100.`, S({ say: str, tell: str, fix: bool, sure: int }), { max: 260 });
+  const say = clean(out.say, 340); if (!say) throw new Error('Empty reply');
+  return { say, tell: clean(out.tell, 160), fix: !!p && !missing && out.fix === true, sure: Math.max(1, Math.min(missing ? 40 : 99, out.sure | 0)) };
 }
 
-/* ---- Chip the agent: plain words in, a queue of real jobs out ---- */
-export async function order(text, open) {
-  if (!open.length) return { say: 'Nobody has a job I can do. Scan someone first!', jobs: [] };
-  try {
-    const out = await ask(`${WORLD} You are Chip, a small eager robot agent. Turn the goat's order into a queue of jobs. jobs is a list of worker names taken only from the open jobs, most urgent first, at most 2. If the order is vague, choose the most urgent. say: a cheerful reply under 9 words.`,
-      'Open jobs:\n' + open.map(t => `${t.who}: ${KINDS[t.kind].brief} (${Math.ceil(t.left)}s left)`).join('\n') + `\nOrder: ${text}`,
-      S({ say: str, jobs: { type: 'array', items: { type: 'string', enum: open.map(t => t.who) } } }), { max: 120, timeout: 8000 });
-    const jobs = [...new Set(out.jobs)].filter(n => open.some(t => t.who === n)).slice(0, 2);
-    if (!jobs.length) throw 0;
-    return { say: clean(out.say, 80) || 'On it!', jobs };
-  } catch { return scriptedOrder(text, open); }
+/* ---- coworkers talking to each other ---- */
+export async function gossip(a, b, ma, mb) {
+  const out = await ask(WORLD, `Write a tiny overheard chat between ${a} (${CAST[a].vibe}) and ${b} (${CAST[b].vibe}). ${a} speaks first and they take turns. 3 or 4 lines, each under 13 words.\nThings on their minds: ${[...ma.notes.slice(-2), ...ma.gossip.slice(-1), ...mb.notes.slice(-2), ...mb.gossip.slice(-1)].join(' | ') || 'lunch, the weather, forgotten skills, small office dramas'}\ntopic: two to four words.`, S({ topic: str, lines: list }), { max: 220, timeout: 20000 });
+  const lines = (out.lines || []).map(l => clean(l, 100)?.replace(/^\w+:\s*/, '')).filter(Boolean).slice(0, 4); if (lines.length < 2) throw new Error('Too short'); return [clean(out.topic, 40) || 'nothing much', ...lines];
 }
-export { NAMES };

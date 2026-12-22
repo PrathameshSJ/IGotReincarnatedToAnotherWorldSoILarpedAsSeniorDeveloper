@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Senior Moment</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
@@ -11,23 +11,22 @@
 <body>
 <div id="stage"></div>
 <div id="marks"></div>
-
 <div id="hud" hidden>
+  <div id="today"></div>
   <div id="slips"></div>
-  <div id="clock"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="27" class="cf"/><path id="clockPie"/><circle cx="30" cy="30" r="3.5" class="cp"/><path id="clockHand" d="M30 30V11"/></svg><b id="clockText">9:00</b></div>
-  <div id="morale" aria-label="Office morale"></div>
-  <div id="streak"></div>
+  <div id="sus"><span id="susEye"></span><div><small>Suspicion</small><u><i></i></u></div></div>
   <button id="pause" class="round" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   <div id="stick"><i></i></div>
   <button id="act"><span id="actIcon"></span><b id="actText">Talk</b><kbd>E</kbd></button>
-  <button id="chipBtn"><span id="chipFace"></span><b>Chip</b><kbd>Q</kbd></button>
+  <button id="phoneBtn"><span id="phoneIcon"></span><b>Phone</b><kbd>Q</kbd></button>
+  <button id="home" class="btn" hidden>Go home</button>
 </div>
-
-<div id="talk" hidden><div class="tag"></div><p></p><i class="more"></i></div>
-<div id="phone" hidden><header><span class="dot"></span><b>Chip</b><small id="brainTag"></small></header><div id="phoneBody"></div></div>
+<div id="view" hidden></div>
 <div id="toast"></div>
 <div id="panel" hidden></div>
 <div id="builder" hidden></div>
+<div id="cine" hidden><div class="barT"></div><div class="barB"><b id="cineWho"></b><p id="cineText"></p><small>Tap to continue</small></div><button id="cineSkip">Skip story</button></div>
+<div id="fade"></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

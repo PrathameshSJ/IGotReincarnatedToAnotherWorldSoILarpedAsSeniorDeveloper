@@ -6,11 +6,11 @@ import { mergeGeometries } from '../lib/BufferGeometryUtils.js';
 export const MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
 const D = Math.PI / 180;
 
-const box = (w, h, d, r = 0.05) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
-const ball = (r, s = 18) => new THREE.SphereGeometry(r, s, Math.round(s * 0.7));
-const cyl = (a, b, h, s = 18) => new THREE.CylinderGeometry(a, b, h, s);
-const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 5, 12);
-const torus = (r, t, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 8, 20, arc);
+export const box = (w, h, d, r = 0.05) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
+export const ball = (r, s = 18) => new THREE.SphereGeometry(r, s, Math.round(s * 0.7));
+export const cyl = (a, b, h, s = 18) => new THREE.CylinderGeometry(a, b, h, s);
+export const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 5, 12);
+export const torus = (r, t, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 8, 20, arc);
 
 // part = [geometry, colour, [x,y,z], [rx,ry,rz] degrees, [sx,sy,sz]]
 export function bake(parts) {
@@ -137,7 +137,7 @@ export const PIECES = {
     [box(2.8, 0.03, 1.8, 0.014), '#5a9e8f', [0, 0.016, 0]], [box(2.56, 0.03, 1.56, 0.014), CREAM, [0, 0.022, 0]], [box(2.4, 0.03, 1.4, 0.014), '#e08a6c', [0, 0.028, 0]],
     ...[-0.8, 0, 0.8].map(x => [box(0.34, 0.03, 0.34, 0.014), CREAM, [x, 0.034, 0], [0, 45, 0]]),
   ]) },
-  dock: { label: 'Chip charger', w: 1, d: 1, flat: true, single: true, make: () => bake([
+  dock: { label: 'Robot charger', w: 1, d: 1, flat: true, single: true, make: () => bake([
     [cyl(0.4, 0.44, 0.06, 28), '#f7e7c4', [0, 0.03, 0]], [torus(0.32, 0.03), '#4fb6a8', [0, 0.065, 0], [90, 0, 0]],
   ]) },
   start: { label: 'Your start spot', w: 1, d: 1, flat: true, single: true, editorOnly: true, make: () => bake([
@@ -159,6 +159,13 @@ export const CAST = {
   Truffle: { kind: 'pig', fur: '#f0a59a', pale: '#fbc7bd', shirt: '#5a9e8f', trim: '#fff3d6', pants: '#6b5444', pitch: 0.7, vibe: 'cheerful pig always thinking of lunch, says "snrk"' },
   Waddles: { kind: 'penguin', fur: '#46566e', pale: '#fffaf0', shirt: '#e08a3c', trim: '#fff3d6', pants: '#46566e', pitch: 1.1, vibe: 'very formal penguin who writes everything as a memo, says "regards"' },
 };
+Object.assign(CAST, {
+  Laddoo:  { kind: 'dog', fur: '#e2b06a', pale: '#fff3dc', shirt: '#4a7fa5', trim: '#fff3d6', pants: '#6b5444', pitch: 0.95, vibe: 'loyal, over-friendly dog who agrees with everybody, says "yes yes yes"' },
+  Jalebi:  { kind: 'fox', fur: '#e27d3b', pale: '#fff6ea', shirt: '#6d8f5a', trim: '#f0bf4c', pants: '#4b3a33', pitch: 1.3, vibe: 'sly fox who loves gossip and conspiracy theories, says "between us"' },
+  Chutney: { kind: 'mouse', fur: '#a99a92', pale: '#f7ece4', shirt: '#e5a3b3', trim: '#fff', pants: '#5b6f8f', pitch: 1.7, vibe: 'tiny strict mouse from accounts who counts everything, says "to be exact"' },
+  Gaju:    { kind: 'elephant', fur: '#9fb0bd', pale: '#c8d4dc', shirt: '#c9503f', trim: '#f0bf4c', pants: '#5b4a42', pitch: 0.5, vibe: 'gentle old elephant who never forgets and is watching for possessions, says "I remember"' },
+});
+CAST.hero.name = 'Gopal';
 export const NAMES = Object.keys(CAST).filter(n => n !== 'hero');
 
 export function makeAnimal(id) {
@@ -170,6 +177,8 @@ export function makeAnimal(id) {
     [new THREE.LatheGeometry([[0, 0], [0.24, 0.0], [0.29, 0.08], [0.28, 0.2], [0.22, 0.38], [0.14, 0.5], [0, 0.52]].map(p => new THREE.Vector2(...p)), 22), c.shirt, [0, 0.2, 0]],
     [torus(0.283, 0.03), c.trim, [0, 0.38, 0], [90, 0, 0]], [cyl(0.262, 0.23, 0.12, 22), c.pants, [0, 0.21, 0]],
     ...(id === 'hero' ? [[box(0.05, 0.36, 0.04, 0.015), c.trim, [0, 0.46, 0.255], [-14, 0, 0]], [torus(0.15, 0.045), '#d9634a', [0, 0.68, 0], [90, 0, 0]]] : [[ball(0.03, 8), c.trim, [0, 0.5, 0.25]]]),
+    ...(c.kind === 'fox' ? [[ball(0.14, 12), c.fur, [0.05, 0.34, -0.36], [-35, 0, 0], [0.8, 0.8, 1.6]], [ball(0.09, 12), c.pale, [0.05, 0.47, -0.54]]] : []),
+    ...(c.kind === 'dog' ? [[cap(0.045, 0.14), c.fur, [0, 0.4, -0.31], [-40, 0, 0]]] : []), ...(c.kind === 'mouse' ? [[torus(0.17, 0.022, 3.4), '#efb7b7', [0.05, 0.32, -0.33], [0, 90, 10]]] : []),
     ...(c.kind === 'cat' ? [[torus(0.2, 0.045, 3.4), c.fur, [0.12, 0.4, -0.3], [0, 90, 20]]] : []),
     ...(c.kind === 'bunny' ? [[ball(0.1, 10), '#fff', [0, 0.3, -0.29]]] : []),
     ...(c.kind === 'bear' ? [[ball(0.08, 10), c.fur, [0, 0.3, -0.29]]] : []),
@@ -189,6 +198,10 @@ export function makeAnimal(id) {
   if (c.kind === 'bunny') { pair(cap(0.085, 0.36), c.fur, [0.14, 0.58, -0.02], [-6, 0, -8]); pair(cap(0.045, 0.28), pink, [0.145, 0.57, 0.055], [-6, 0, -8]); H.push([ball(0.12, 14), c.pale, [0, -0.11, 0.31], [0, 0, 0], [1.2, 0.75, 0.6]], [ball(0.032, 8), '#d9634a', [0, -0.06, 0.385]], [box(0.07, 0.07, 0.03, 0.01), '#fff', [0, -0.2, 0.36]]); mouthY = -0.13; mouthZ = 0.385; }
   if (c.kind === 'pig') { pair(new THREE.ConeGeometry(0.12, 0.2, 4), '#e58d84', [0.25, 0.34, 0.08], [38, 30, -14]); H.push([cyl(0.125, 0.135, 0.12, 20), '#e58d84', [0, -0.05, 0.4], [90, 0, 0], [1.15, 1, 0.85]]); pair(ball(0.025, 8), '#a3564f', [0.045, -0.05, 0.462], [0, 0, 0], [0.8, 1.3, 0.5]); mouthY = -0.2; mouthZ = 0.36; }
   if (c.kind === 'penguin') { pair(ball(0.2, 16), c.pale, [0.13, 0.0, 0.225], [0, 0, 0], [1, 1.25, 0.75]); H.push([ball(0.2, 16), c.pale, [0, -0.14, 0.22], [0, 0, 0], [1.2, 0.8, 0.7]], [new THREE.ConeGeometry(0.085, 0.2, 14), '#f0a02c', [0, -0.05, 0.45], [90, 0, 0], [1.2, 1, 0.7]], [cyl(0.2, 0.2, 0.05, 20), '#c94f3d', [0, 0.36, 0], [0, 0, 0]], [cyl(0.14, 0.15, 0.17, 20), '#c94f3d', [0, 0.45, 0]]); eyeZ = 0.37; mouthY = -0.17; mouthZ = 0.34; }
+  if (c.kind === 'dog') { pair(cap(0.1, 0.2), '#b57f3f', [0.36, 0.08, 0.02], [0, 0, 14]); H.push([ball(0.17, 16), c.pale, [0, -0.11, 0.3], [0, 0, 0], [1.1, 0.85, 0.85]], [ball(0.055, 10), INK, [0, -0.03, 0.44], [0, 0, 0], [1.3, 0.9, 0.8]], [ball(0.12, 12), '#b57f3f', [0.16, 0.09, 0.27], [0, 0, 0], [1, 1.1, 0.7]]); mouthY = -0.15; mouthZ = 0.44; }
+  if (c.kind === 'fox') { pair(new THREE.ConeGeometry(0.16, 0.36, 4), c.fur, [0.24, 0.4, 0], [0, 45, -14]); pair(new THREE.ConeGeometry(0.08, 0.2, 4), INK, [0.262, 0.48, 0.03], [4, 45, -14]); pair(ball(0.19, 14), c.pale, [0.17, -0.13, 0.2], [0, 0, 0], [1, 0.8, 0.8]); H.push([new THREE.ConeGeometry(0.13, 0.26, 14), c.pale, [0, -0.09, 0.42], [90, 0, 0], [1, 1, 0.75]], [ball(0.042, 10), INK, [0, -0.07, 0.55]]); mouthY = -0.17; mouthZ = 0.42; }
+  if (c.kind === 'mouse') { pair(cyl(0.21, 0.21, 0.06, 22), c.fur, [0.32, 0.32, -0.04], [90, 0, 0]); pair(cyl(0.14, 0.14, 0.07, 22), '#efb7b7', [0.32, 0.32, -0.02], [90, 0, 0]); H.push([ball(0.12, 14), c.pale, [0, -0.11, 0.33], [0, 0, 0], [1, 0.8, 0.9]], [ball(0.04, 10), '#d9634a', [0, -0.07, 0.44]]); mouthY = -0.15; mouthZ = 0.42; }
+  if (c.kind === 'elephant') { pair(cyl(0.29, 0.29, 0.05, 22), c.fur, [0.52, 0.04, -0.06], [90, 0, 14], [0.85, 1, 1]); pair(cyl(0.2, 0.2, 0.06, 22), '#e9b9b4', [0.52, 0.03, -0.045], [90, 0, 14], [0.85, 1, 1]); H.push([cap(0.09, 0.12), c.fur, [0, -0.12, 0.42], [28, 0, 0]], [cap(0.078, 0.12), c.fur, [0, -0.28, 0.48], [4, 0, 0]], [ball(0.08, 12), c.fur, [0, -0.38, 0.52]]); pair(new THREE.ConeGeometry(0.035, 0.15, 10), '#fffaf0', [0.13, -0.2, 0.36], [165, 0, 0]); eyeX = 0.19; mouthY = -0.27; mouthZ = 0.33; }
   if (c.kind === 'goat') {
     pair(cap(0.06, 0.15), c.fur, [0.42, 0.02, -0.02], [0, 0, 62]); pair(torus(0.15, 0.05, 2.5), '#a98b66', [0.17, 0.36, -0.1], [0, 90, 14]);
     H.push([ball(0.18, 16), c.pale, [0, -0.13, 0.28], [0, 0, 0], [1.05, 0.85, 0.85]], [ball(0.04, 8), '#c98577', [0, -0.07, 0.425], [0, 0, 0], [1.5, 0.8, 0.6]],

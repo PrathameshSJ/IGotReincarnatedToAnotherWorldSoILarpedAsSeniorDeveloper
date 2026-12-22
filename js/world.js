@@ -21,7 +21,7 @@ sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
 scene.add(hemi, sun, sun.target);
 
 /* ---------- fixed camera: same angle always, only slides with you ---------- */
-export const view = { x: 9, z: 6, dist: 20, shake: 0, overview: false, title: false };
+export const view = { x: 9, z: 6, dist: 20, shake: 0, overview: false, title: false, focus: null };
 const DIR = new THREE.Vector3(0, 1.0, 0.92).normalize();
 export function resize() {
   const w = innerWidth, h = innerHeight;
@@ -34,7 +34,8 @@ export function moveCamera(dt, tx, tz, L) {
   const halfW = th * a * dist, clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
   if (view.overview) { tx = L.w / 2; tz = L.d / 2 + 1.5; }
   else { tx = view.title && a > 1 ? 3.4 : clamp(tx, halfW - 1.4, L.w - halfW + 1.4); tz = clamp(tz, 4, L.d - 3.9) + (a < 1 ? 1.2 : 0); }
-  const k = 1 - Math.exp(-5 * dt);
+  if (view.focus) { tx = view.focus.x; tz = view.focus.z + (a > 1 ? 1.1 : 1.5); dist = a > 1 ? 9.5 : 12.5; }
+  const k = 1 - Math.exp(-(view.focus ? 3 : 5) * dt);
   view.x += (tx - view.x) * k; view.z += (tz - view.z) * k; view.dist += (dist - view.dist) * k;
   view.shake = Math.max(0, view.shake - dt * 2.5);
   const s = view.shake * 0.14, sx = (Math.random() - 0.5) * s, sy = (Math.random() - 0.5) * s;
