@@ -13,3 +13,10 @@
 - Preset lines always use written answers so they are instant and correct. Only typed text goes to the model.
 - Tried AI-written coding problems and cut them: samples had fixes that did not fix the error. All 23 problems are hand-written.
 - Recording the walkthrough with a bot found a real bug: the duck bucket beside Jalebi's desk could not be picked up. The wanted errand item now always outranks the desk.
+
+## 2026-12-22, third pass (0.3.0)
+- Office layout is data (`data/office.json`, 28 x 19) with named rooms. Walls join by looking at their neighbours, and still furniture is merged into one mesh. The old layout is kept in `tools/office-v0.2-backup.json`.
+- Storage keys changed to `larp-office-1` and `larp-save-1` so old browser saves do not hide the new office.
+- Ink art is canvas code redrawn 12 times a second, so there are no image files in the game.
+- The chai run spilled everything for keyboard players at first. Spill rate went from 1.5 to 0.6.
+- Commits use the GitHub private address. The repo is public.

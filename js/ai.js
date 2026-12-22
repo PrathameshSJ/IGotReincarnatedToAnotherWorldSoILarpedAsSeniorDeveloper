@@ -9,12 +9,14 @@ export const PROVIDERS = {
   claude:     { label: 'Claude', test: k => k.startsWith('sk-ant-'), model: 'claude-haiku-5-5' },
   openrouter: { label: 'OpenRouter', test: k => k.startsWith('sk-or-'), model: 'openrouter/auto', url: 'https://openrouter.ai/api/v1/chat/completions' },
   dev:        { label: 'Gemini (dev server)', test: () => false, model: 'gemini-3.1-flash-lite', spare: ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite'] },
+  custom:     { label: 'My own server', test: () => false, model: '' }, // anything that speaks the OpenAI chat format: Ollama, LM Studio, llama.cpp, a proxy
   ollama:     { label: 'Local model', test: () => false, model: 'qwen3.5:9b', url: 'ollama/api/chat' },
 };
 // The key lives only in this variable. itch games can share an origin, so it is never written to storage.
-export const brain = { provider: null, key: '', model: '', calls: 0, fails: 0, rest: 0, lastError: '' };
+export const brain = { provider: null, key: '', model: '', url: '', calls: 0, fails: 0, rest: 0, lastError: '' };
+export const chatUrl = u => { u = u.trim().replace(/\/+$/, ''); if (u && !/^https?:/i.test(u)) u = (/^(localhost|127\.|192\.168\.|10\.)/.test(u) ? 'http://' : 'https://') + u; return /\/chat\/completions$/.test(u) ? u : u + (/\/v\d+$/.test(u) ? '' : '/v1') + '/chat/completions'; };
 export const detect = key => Object.keys(PROVIDERS).find(p => PROVIDERS[p].test(key.trim())) || null;
-export function connect(provider, key = '', model = '') { Object.assign(brain, { provider, key: key.trim(), model: model.trim() || PROVIDERS[provider]?.model || '', calls: 0, fails: 0, rest: 0, lastError: '' }); }
+export function connect(provider, key = '', model = '', url = '') { Object.assign(brain, { provider, url: url && chatUrl(url), key: key.trim(), model: model.trim() || PROVIDERS[provider]?.model || '', calls: 0, fails: 0, rest: 0, lastError: '' }); }
 export const online = () => !!brain.provider && Date.now() > brain.rest; // rests 30s after three failures in a row
 
 function request(model, system, user, schema, max) {
@@ -28,8 +30,8 @@ function request(model, system, user, schema, max) {
   } else if (brain.provider === 'ollama') {
     body = { model, stream: false, think: false, keep_alive: '30m', format: schema, options: { num_predict: max, num_ctx: 4096 }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
   } else {
-    headers.authorization = 'Bearer ' + brain.key;
-    body = { model, max_tokens: max, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system + '\nReply with only JSON matching this schema: ' + JSON.stringify(schema) }, { role: 'user', content: user }] };
+    if (brain.url) url = brain.url; if (brain.key) headers.authorization = 'Bearer ' + brain.key;
+    body = { ...(model ? { model } : {}), max_tokens: brain.url ? max + 600 : max, ...(brain.url ? {} : { response_format: { type: 'json_object' } }), messages: [{ role: 'system', content: system + '\nReply with only JSON matching this schema: ' + JSON.stringify(schema) }, { role: 'user', content: user }] };
   }
   return { url, init: { method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer' } };
 }
@@ -37,14 +39,14 @@ async function once(model, system, user, schema, max, signal) {
   const { url, init } = request(model, system, user, schema, max), r = await fetch(url, { ...init, signal }), j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error([400, 401, 403].includes(r.status) && !/model/i.test(j.error?.message || '') ? 'That key was refused.' : (j.error?.message || j.error || 'HTTP ' + r.status).toString().slice(0, 140)), { status: r.status });
   const text = j.candidates ? j.candidates[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('') : j.content ? (j.stop_reason === 'end_turn' ? j.content.find(b => b.type === 'text')?.text : null) : j.message?.content ?? j.choices?.[0]?.message?.content;
-  if (!text) throw new Error('Empty reply'); return JSON.parse(text.replace(/^```(json)?|```$/g, '').trim());
+  if (!text) throw new Error('Empty reply'); return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
 }
 // Race: if the first model is slow or busy, a spare one starts too and the first good answer wins.
 export function ask(system, user, schema, { max = 300, timeout = 14000 } = {}) {
   if (!online()) return Promise.reject(new Error('offline'));
   const models = [brain.model, ...(PROVIDERS[brain.provider].spare || []).filter(m => m !== brain.model)], ctl = new AbortController();
   return new Promise((res, rej) => {
-    let i = 0, live = 0, over = false, timer; const stop = setTimeout(() => end(new Error('It took too long to answer.')), brain.provider === 'ollama' ? 45000 : timeout);
+    let i = 0, live = 0, over = false, timer; const stop = setTimeout(() => end(new Error('It took too long to answer.')), ['ollama', 'custom'].includes(brain.provider) ? 45000 : timeout);
     const end = (err, val) => { if (over) return; over = true; clearTimeout(timer); clearTimeout(stop); ctl.abort(); if (err) { if (++brain.fails >= 3) { brain.rest = Date.now() + 30000; brain.fails = 0; } brain.lastError = err.message; rej(err); } else { brain.calls++; brain.fails = 0; res(val); } };
     const next = () => { clearTimeout(timer); if (over || i >= models.length) return; const m = models[i++]; live++; once(m, system, user, schema, max, ctl.signal).then(v => end(null, v), e => { live--; if ([401, 403].includes(e.status) || (i >= models.length && !live)) end(e); else next(); }); timer = setTimeout(next, 3500); };
     next();
