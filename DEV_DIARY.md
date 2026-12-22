@@ -12,3 +12,4 @@
 - Gemini 3.1 flash-lite is the default: it returned no 503s in testing. The local qwen3.5:9b ran at 2.9 tokens/s, about 20s a reply, too slow for conversation.
 - Preset lines always use written answers so they are instant and correct. Only typed text goes to the model.
 - Tried AI-written coding problems and cut them: samples had fixes that did not fix the error. All 23 problems are hand-written.
+- Recording the walkthrough with a bot found a real bug: the duck bucket beside Jalebi's desk could not be picked up. The wanted errand item now always outranks the desk.

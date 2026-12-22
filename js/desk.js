@@ -51,7 +51,7 @@ export function coworker(s, m, p, hooks) {
   }
   function solved() { speak(pick(p.check ? ['That is right. Writing it down.'] : ['Oh! Let me try that.', 'Typing it now. Slowly. With one finger.', 'Yes. That sounds like something you would say.'], 'yes')); P.chips([]); hooks.solved(); }
   async function say(t) {
-    if (P.busy) return; mine(t); keep(m.said, t.slice(0, 70), 5); const off = P.think(); let r = null;
+    if (P.busy) return; mine(t); keep(m.said, t.length > 110 ? t.slice(0, 110).replace(/\s+\S*$/, '') + '...' : t, 5); const off = P.think(); let r = null;
     try { r = await AI.npc(who, { ...m, log: m.log.slice(0, -1) }, t, p?.state === 'open' ? p : null); } catch { await wait(500); }
     off(); if (!P.root.isConnected) return;
     if (r) {

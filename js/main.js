@@ -68,7 +68,7 @@ cv.addEventListener('pointerdown', e => {
 });
 function move(e) { if (e.pointerId !== stick.id) return; let x = (e.clientX - stick.x) / 46, y = (e.clientY - stick.y) / 46; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } const dead = m < 0.18; stick.dx = dead ? 0 : x; stick.dz = dead ? 0 : y; $('stick').firstElementChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; }
 cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
-$('act').addEventListener('pointerdown', e => { e.preventDefault(); if (e.pointerType === 'touch') touch(); act(); }); $('phoneBtn').addEventListener('click', () => openPhone()); $('pause').onclick = () => pause(); $('home').onclick = () => endDay();
+$('act').addEventListener('touchstart', e => e.preventDefault(), { passive: false }); $('act').addEventListener('pointerdown', e => { e.preventDefault(); if (e.pointerType === 'touch') touch(); act(); }); $('phoneBtn').addEventListener('click', () => openPhone()); $('pause').onclick = () => pause(); $('home').onclick = () => endDay();
 $('cine').addEventListener('click', e => { unlock(); if (e.target.id === 'cineSkip') Cine.skip(); else Cine.advance(); });
 addEventListener('resize', fit); window.visualViewport?.addEventListener('resize', fit); fit();
 
@@ -92,7 +92,7 @@ function done(p) {
   p.state = 'done'; p.mark.remove(); p.slip.remove(); G.problems.splice(G.problems.indexOf(p), 1); p.s.problem = null; p.s.happy = 3; p.s.g.userData.mood = 'happy'; G.solved++; G.total++; suspect(-(p.check ? 8 : 6 + p.def.d * 3)); keep(mem(p.who).fixed, p.def.file, 4); mem(p.who).log.push({ t: p.def.thanks }); sfx.fixed(); bubble(p.s, p.def.thanks, 5); today(); G.spawn = 5;
   if (G.solved >= G.quota) { toast('That is everything for today'); $('home').hidden = false; }
 }
-function today() { $('today').textContent = G.solved >= G.quota ? 'All done. Chat, or go home.' : `Fixed ${G.solved} of ${G.quota}`; const k = G.solved / G.quota; sun.color.set('#ffe9c4').lerp(new THREE.Color('#ff9f5c'), k * 0.75); sun.intensity = 2.1 - k * 0.5; hemi.intensity = 1.75 - k * 0.45; }
+function today() { $('today').textContent = G.solved >= G.quota ? (innerWidth < 600 ? 'All done!' : 'All done. Chat, or go home.') : `Fixed ${G.solved} of ${G.quota}`; const k = G.solved / G.quota; sun.color.set('#ffe9c4').lerp(new THREE.Color('#ff9f5c'), k * 0.75); sun.intensity = 2.1 - k * 0.5; hemi.intensity = 1.75 - k * 0.45; }
 
 /* ================= views: desk, conversation, phone ================= */
 function openView(cls, ...kids) {
@@ -173,8 +173,8 @@ function options() {
   }
   for (const it of G.L.items) {
     const P = PIECES[it.t]; if (!P.station) continue; const d = rectDist(it, H.x, H.z); if (d > 0.8) continue; const want = G.problems.find(p => p.state === 'errand' && p.def.errand === P.station);
-    if (P.mash) { if (want) out.push({ it, d, r: 1, verb: P.verb, ic: P.station, go: () => { want.hits = (want.hits || 0) + 1; sfx.whack(); squash(it); view.shake = 0.4; if (want.hits >= P.mash) done(want); else { const [x, z] = centre(it), [px, py] = project(x, 1.8, z); floatText(P.station === 'printer' ? 'Bonk!' : 'Beep...', px, py); } } }); }
-    else if (held !== P.station) out.push({ it, d, r: want ? 1 : 6, verb: P.verb, ic: P.station, go: () => { carry(P.station); sfx.grab(); squash(it); } });
+    if (P.mash) { if (want) out.push({ it, d, r: 0.5, verb: P.verb, ic: P.station, go: () => { want.hits = (want.hits || 0) + 1; sfx.whack(); squash(it); view.shake = 0.4; if (want.hits >= P.mash) done(want); else { const [x, z] = centre(it), [px, py] = project(x, 1.8, z); floatText(P.station === 'printer' ? 'Bonk!' : 'Beep...', px, py); } } }); }
+    else if (held !== P.station) out.push({ it, d, r: want ? 0.5 : 6, verb: P.verb, ic: P.station, go: () => { carry(P.station); sfx.grab(); squash(it); } });
   }
   return out.sort((a, b) => a.r - b.r || a.d - b.d);
 }

@@ -27,6 +27,9 @@ Title screen, "Build office". On the dev server Save writes `data/office.json`, 
 ## Ship
 `./build.sh` makes `dist/senior-moment-itch.zip`. On itch: HTML project, "played in the browser", tick mobile friendly and the fullscreen button.
 
+## Walkthrough videos
+With the dev server running: `PUPPETEER=/path/to/puppeteer-core node tools/walkthrough.mjs days /tmp/walk` (also `ending` and `phone`). Needs Brave and ffmpeg. The bot chooses which problem appears so every scenario is shown. Everything else is real input.
+
 ## Files
 `main.js` loop, days, coworkers / `desk.js` IDE, phone, chat / `story.js` all written content / `ai.js` providers and prompts / `cutscene.js` / `world.js` scene and grid / `models.js` / `builder.js` / `ui.js` / `audio.js`
 
