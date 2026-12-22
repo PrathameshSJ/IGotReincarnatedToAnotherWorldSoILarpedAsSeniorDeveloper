@@ -70,7 +70,7 @@ javascript, three.js, webgl, html5, css3, web-audio-api, canvas, node.js, gemini
 press/screenshots/01 to 15, in order
 
 ## Video demo link
-Upload media/devpost-video-90s.mp4 to YouTube as **Public**, then paste its link
+Upload media/devpost-video-90s-small.mp4 (8 MB, 720p, 88 seconds) or media/devpost-video-90s.mp4 (18 MB, 1080p) to YouTube as **Public**, then paste its link
 
 ## Additional info
 - GitHub repo: https://github.com/PrathameshSJ/IGotReincarnatedToAnotherWorldSoILarpedAsSeniorDeveloper
